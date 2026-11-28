@@ -1,8 +1,19 @@
 {
   "project_reference": {
-    "project_md_updated": null,
-    "core_research_question": "Reactor-CEvNS, cosmic-muon, environmental-gamma Compton, and rough sea-level neutron spectra in reconstructed energy for an UNSHIELDED SURFACE 4\"x4\"x2mm single-sided Ge wafer read out by QPDs (Ta->Al and Al->Hf designs), at the paper's 3 GW_th / 25 m scenario.",
-    "current_focus": "Milestone v2.0 COMPLETE, all 9 phases (8-16). Headline S/B_particle = 1.33e-2 (estimates) / 7.29e-3 (lower bound incl. bounds) for Ta->Al and 1.32e-2 / 7.27e-3 for Al->Hf, in the 10-100 eV reconstructed RoI at veto credit 1.0 by construction. Suite 861 passed, 0 failed."
+    "project_md_updated": "2026-11-27",
+    "core_research_question": "What reactor CEvNS signal and particle backgrounds are expected in reconstructed energy for the 110 g QPD Ge wafer at Oak Ridge HFIR?",
+    "current_focus": "Oak Ridge HFIR at 85 MW thermal and a nominal 5 m, using MINER’s proposed baseline. Report signal per full-power reactor-on live day. Shielding factors are illustrative pending site characterization.",
+    "operating_site": {
+      "facility": "High Flux Isotope Reactor, Oak Ridge National Laboratory",
+      "thermal_power_MW": 85,
+      "nominal_baseline_m": 5,
+      "baseline_source": "MINER proposed HFIR deployment, https://arxiv.org/pdf/2510.15999#page=10",
+      "flux_model": "Point core, uranium-235 fission only, project low-energy continuation",
+      "time_basis": "full-power reactor-on live day",
+      "flux_table": "artifacts/hfir/reactor_flux.csv",
+      "recoil_table": "artifacts/hfir/cevns_dRdT.csv"
+    },
+    "project_contract_context": "project_contract and phase records describe the completed v2.0 benchmark. Use operating_site for current projections."
   },
   "project_contract": {
     "schema_version": 1,
@@ -798,7 +809,7 @@
   "open_questions": [
     "What crystal area is instrumented (one face vs all faces), fixing N_sens from the 1/mm^2 sensor density?",
     "[RESOLVED Phase 5] Saturated-regime reconstruction: non-paralyzable dead-time model (count-integral estimator; plateau = saturation). User decision 2026-07-21.",
-    "[RESOLVED Phase 5] Ta->Al tunneling params: Table II Al-trap column; Ta absorber gap is a binary trapping gate (\u03b1-Ta ratio 3.58\u22652), response numerically independent of it above the gate.",
+    "[RESOLVED Phase 5] Ta->Al tunneling params: Table II Al-trap column; Ta absorber gap is a binary trapping gate (α-Ta ratio 3.58≥2), response numerically independent of it above the gate.",
     "[Phase 8] Assembly-level COV coverage (route B) is DISCLOSED AND QUANTIFIED, NOT EXCLUDED: it needs only 24.6858 cm2 of non-cap projection at 2.1842 cm radial reach past the cap rim, and no published source constrains the rectangular COV crystals' lateral dimensions, placement, or mass. Only the Goupy 2024 thesis (NNT 2024UNIP7170 / HAL tel-05298505, manual browser download -- HAL serves an anti-bot challenge) could settle it.",
     "[Phase 8] How much would phi_post at the detector position actually change under a forced redesign? UNQUANTIFIED -- the premise-void argument is component-level, not a transport calculation.",
     "[Phase 8, deferred] Is binary coverage even the right efficacy criterion? A veto degrades continuously with partial coverage; Phase 8 does not defend the binary framing.",
@@ -1165,7 +1176,7 @@
     {
       "phase": "0",
       "summary": "Started milestone v1.1: Neutron & Radiogenic Backgrounds",
-      "rationale": "New milestone cycle \u2014 neutron NR (muon-induced/cosmogenic/radiogenic) + Ge-bulk & housing radioactivity in reconstructed energy"
+      "rationale": "New milestone cycle — neutron NR (muon-induced/cosmogenic/radiogenic) + Ge-bulk & housing radioactivity in reconstructed energy"
     },
     {
       "phase": "0",
@@ -1256,11 +1267,16 @@
       "phase": "16-s-b-particle-assembly",
       "summary": "MILESTONE v2.0 TERMINAL RESULT: S/B_particle = 1.33e-2 (estimates only) / 7.29e-3 (estimates+bounds, a LOWER bound) for Ta->Al; 1.32e-2 / 7.27e-3 for Al->Hf. RoI 10-100 eV reconstructed, trigger applied, veto credit exactly 1.0 BY CONSTRUCTION, order_of_magnitude label. The two designs are NOT distinguishable at that label.",
       "rationale": "Denominator is dominated by neutron elastic 5430.29 (54.3%) and prompt (n,gamma) capture <=4399.78 (44.0%), against a COMPUTED in-RoI CEvNS signal of 72.9214/73.1441 counts/kg/day. VALD-12 is PARTIALLY CONFIRMED and WINDOW-CONDITIONAL: the pre-registered 0.4-1 keV_ee leg FAILS by 3.28 decades while the declared 160 eV_ee alternate gives 0.833 -- a 4.504-decade spread -- because only 34.85% of the pre-registered window lies inside our kinematic support. SC4 was SUPERSEDED BY MEASUREMENT: its 'LEE amplitude at which S/B_particle = 1' does not exist, since d(S/B_particle)/dA = 0 by definition and S-B is negative; replacements shipped under their own names. S/B_particle has external validation of its NUMERATOR ONLY and none of the ratio."
+    },
+    {
+      "phase": "post-v2.0",
+      "summary": "2026-11-27 — Operate at Oak Ridge HFIR. Adopt 85 MW thermal and MINER’s proposed 5 m position as the planning baseline.",
+      "rationale": "Recompute the natural-Ge CEvNS spectrum with U-235 fissions and fold through the QPD trigger and count-noise response. The installed distance and on-site background rates await confirmation."
     }
   ],
   "approximations": [],
   "convention_lock": {
-    "metric_signature": "not_applicable \u2014 no relativistic field theory in this detector/rate pipeline",
+    "metric_signature": "not_applicable — no relativistic field theory in this detector/rate pipeline",
     "fourier_convention": "not_applicable",
     "natural_units": "internal-only (hbar=c=1) for CEvNS cross section; k_B EXPLICIT (not =1); I/O in eV/keV/MeV, counts/kg/day/keV, s, cm/um; (hbar c)^2 = 3.894e-28 GeV^2 cm^2",
     "gauge_choice": "not_applicable",
@@ -1280,7 +1296,7 @@
     "creation_annihilation_order": "not_applicable",
     "custom_conventions": {
       "energy_scale_chain": "single unified phonon scale, NO ionization quenching, for BOTH NR (CEvNS) and ER (muon/Compton): T=E_nr -> E_ph -> E_dep -> E_rec; E_ph=E_dep-E_stored(defects) (few-% NR-only, 0 for muons/Compton); E_rec(low-E) ~= E_dep (UNIT calibration slope, params.CALIB_SLOPE=1.0, USER DECISION 2026-07-25; SUPERSEDES the former E_rec(low-E)~=0.5*E_dep); FORBIDDEN: keVee/keVnr mixing, Lindhard/ionization quenching",
-      "detector_normalization": "Ge 8.29e24 atoms/kg, rho=5.323 g/cm^3, M=72.63 g/mol; wafer 4inx4inx2mm=20.65 cm^3~=110 g, ~10300 sensors 1/mm^2 one face; reactor 3 GW_th (thermal) at 25 m => ~7-8e12 nubar/cm^2/s; adopt 110 g geometry but KEEP per-kg (counts/kg/day) normalization; '1 kg' framing in SUMMARY.md is STALE",
+      "detector_normalization": "Ge 8.29e24 atoms/kg, rho=5.323 g/cm^3, M=72.63 g/mol; wafer 4inx4inx2mm=20.65 cm^3~=110 g, ~10300 sensors 1/mm^2 one face; Oak Ridge HFIR 85 MW thermal at nominal 5 m => 5.24e12 nubar/cm^2/s (U-235 fission only); archived paper benchmark 3 GW_th at 25 m; adopt 110 g geometry but KEEP per-kg (counts/kg/day) normalization; '1 kg' framing in SUMMARY.md is STALE",
       "efficiency_mapping": "eps~=0.5 deposited-to-signal, imposed forward-model definition, SAME baseline both designs with +/-10-20% design-dependent band; Ta->Al and Al->Hf may split to per-design numbers in Phase 5; paper physical estimate eta_ce~=0.3 is an independent cross-reference, NOT baseline. eps is the PHYSICAL deposit->quasiparticle conversion fraction and drives energy_scale.n_qp_yield, saturation_onset_energy and the trigger. IT IS NOT THE ENERGY SCALE: from 2026-07-25 the E_rec calibration slope is params.CALIB_SLOPE=1.0, see custom:energy_scale_calibration and CONVENTIONS.md Section E.1.",
       "bandwidth_censoring": "LOCKED resolving time: 25 kHz max resolvable tunneling rate => 40 us (Nyquist from 50 kHz bw); 20 us at 50 kHz sampling itself (state both); paralyzable-vs-non-paralyzable AND merge-vs-drop kept as EXPLICIT CODE SWITCH (not fixed); OPEN QUESTION BLOCKS Phase 5; both variants must be implementable",
       "cevns_benchmark_target": "Phase-3 unit test: FULL Q_W => sigma(Ge,4 MeV)~=1.0e-40 cm^2 (canonical); N-only quick-check ~1.1e-40 cm^2 (1.08e-40, ~20% tol); coefficient sigma~=4.22e-45 N^2 (E_nu/MeV)^2 cm^2; closed form sigma_tot=G_F^2 Q_W^2 E_nu^2/4pi; PITFALLS.md ~1e-42 value is WRONG (100x)",

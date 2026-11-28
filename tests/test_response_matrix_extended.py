@@ -132,7 +132,7 @@ def test_provenance_header_carries_the_required_caveats(design):
     assert meta["plan"] == "10-04"
     assert meta["grid_version"] == "v2.0-ext"
     assert meta["E_dep_n_columns"] == 744
-    assert meta["N_s"] == 5000 == rm.DEFAULT_N_S
+    assert meta["N_s"] == 5000  # archived signal-only production run
     assert meta["M_pool"] == 2000 == rm.DEFAULT_M_POOL
     assert meta["ec_emg_max"] == 2000.0 == rm.DEFAULT_EC_EMG_MAX
     assert meta["git_sha"] and meta["git_sha"] != "unknown"
@@ -177,7 +177,7 @@ def test_overlap_bitwise_against_a_same_code_v1_range_rebuild():
     sub = v1_centres[idx]
     d = es.resolve_design(design)
     m = rm.build_matrix(d, CANONICAL, sub, z["E_rec_edges_eV"],
-                        seed=rm.DEFAULT_SEED, N_s=rm.DEFAULT_N_S,
+                        count_noise=False, seed=rm.DEFAULT_SEED, N_s=5000,
                         M_pool=rm.DEFAULT_M_POOL, ec_emg_max=rm.DEFAULT_EC_EMG_MAX)
     R_ext = z[f"R_{CANONICAL}"][:, 160 + idx]
     assert np.array_equal(m["R"], R_ext)

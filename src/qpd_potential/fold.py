@@ -866,18 +866,29 @@ EXT_RECON_FILE = {
 }
 
 
-def load_design_extended(design: str) -> dict:
-    """Load the Phase-10 744-column extended response matrix for one design."""
-    fn = os.path.join(EXT_ARTIFACT_DIR, EXT_DESIGN_FILE[design])
+def load_design_extended(design: str, *, count_noise: bool = False) -> dict:
+    """Load the extended paper-reproduction matrix or the QPD count-noise matrix."""
+    if count_noise:
+        fn = os.path.join(rm.COUNT_NOISE_DIR, rm.DESIGN_FILE[design])
+    else:
+        fn = os.path.join(EXT_ARTIFACT_DIR, EXT_DESIGN_FILE[design])
     if not os.path.exists(fn):
         raise FileNotFoundError(f"extended response matrix not built: {fn}")
-    return dict(np.load(fn, allow_pickle=True))
+    with np.load(fn, allow_pickle=True) as archive:
+        result = dict(archive)
+    if count_noise:
+        import json
+        meta = json.loads(str(result["meta_json"]))
+        if not meta.get("count_noise") or meta.get("grid_version") != "v2.0-ext":
+            raise ValueError(f"Expected an extended QPD count-noise response in {fn}")
+    return result
 
 
 def run_cevns_fold_extended(
     design: str, *, path: str = CEVNS_EXT_CSV, broaden: bool = True,
     omega_bar_eV: Optional[float] = None, sharpness: Optional[float] = None,
     p_trig_override: Optional[np.ndarray] = None,
+    count_noise: bool = False, e50_eV: Optional[float] = None,
 ) -> dict:
     """Fold the CEvNS channel ALONE through the extended response matrix.
 
@@ -899,7 +910,7 @@ def run_cevns_fold_extended(
     """
     from . import params as _params, trigger as _trigger
 
-    d = load_design_extended(design)
+    d = load_design_extended(design, count_noise=count_noise)
     R = d["R_non_paralyzable"]
     E_dep_edges = d["E_dep_edges_eV"]
     E_dep_centers = d["E_dep_centers_eV"]
@@ -937,7 +948,7 @@ def run_cevns_fold_extended(
 
     # --- the trigger, on the DEPOSIT axis (CONVENTIONS Section I) ---------------- #
     if p_trig_override is None:
-        P = np.asarray(_trigger.P_trig(E_dep_centers, sharpness=sharpness), float)
+        P = np.asarray(_trigger.P_trig(E_dep_centers, e50_eV=e50_eV, sharpness=sharpness), float)
     else:
         P = np.asarray(p_trig_override, float)
         if P.shape != E_dep_centers.shape:
@@ -952,7 +963,7 @@ def run_cevns_fold_extended(
     # DEPOSIT, so it multiplies N_dep column-wise before R acts.  The low-edge band
     # is weighted at its own deposit energies for the same reason.
     low_P = np.asarray(_trigger.P_trig(reb["low_Erec_eV"] / LOW_E_SLOPE,
-                                       sharpness=sharpness), float) \
+                                       e50_eV=e50_eV, sharpness=sharpness), float) \
         if p_trig_override is None else np.ones_like(reb["low_counts"])
     N_rec_trig = _add_low_edge(fold_counts(N_dep * P, R),
                                reb["low_counts"] * low_P,
@@ -993,6 +1004,7 @@ def run_cevns_fold_extended(
     return {
         "design": design,
         "broadening_applied": bool(broaden),
+        "count_noise": count_noise,
         "broadening_default": ia_broadening.BROADENING_DEFAULT,
         "omega_bar_eV": (_params.OMEGA_BAR_eV.value if omega_bar_eV is None
                          else float(omega_bar_eV)),
@@ -1016,7 +1028,7 @@ def run_cevns_fold_extended(
     }
 
 
-def subev_boundary_Erec_eV(design: str) -> float:
+def subev_boundary_Erec_eV(design: str, *, count_noise: bool = False) -> float:
     """The E_rec image of the 1.0 eV DEPOSITED regime boundary, for labelling.
 
     The boundary itself is a DEPOSIT energy, imported from
@@ -1025,7 +1037,7 @@ def subev_boundary_Erec_eV(design: str) -> float:
     rather than assumed to be ``0.5 x`` anything.
     """
     from . import trigger as _trigger
-    d = load_design_extended(design)
+    d = load_design_extended(design, count_noise=count_noise)
     return float(_erec_of_edep(_trigger.SUBEV_REGIME_BOUNDARY_eV,
                                d["E_dep_centers_eV"],
                                d["E_rec_median_non_paralyzable_eV"],
@@ -1181,6 +1193,7 @@ def run_neutron_fold_extended(
     design: str, *, path: str = NEUTRON_EXT_CSV, broaden: bool = True,
     omega_bar_eV: Optional[float] = None, sharpness: Optional[float] = None,
     p_trig_override: Optional[np.ndarray] = None, rate_column: int = 1,
+    count_noise: bool = False, e50_eV: Optional[float] = None,
 ) -> dict:
     """Fold the Ge NEUTRON elastic channel ALONE through the extended matrices.
 
@@ -1217,7 +1230,7 @@ def run_neutron_fold_extended(
             "entirely normal (fp-double-broaden). Feed the UNBROADENED table, or "
             "pass broaden=False.")
 
-    d = load_design_extended(design)
+    d = load_design_extended(design, count_noise=count_noise)
     R = d["R_non_paralyzable"]
     E_dep_edges = d["E_dep_edges_eV"]
     E_dep_centers = d["E_dep_centers_eV"]
@@ -1248,7 +1261,7 @@ def run_neutron_fold_extended(
     N_dep = reb["counts"]
 
     if p_trig_override is None:
-        P = np.asarray(_trigger.P_trig(E_dep_centers, sharpness=sharpness), float)
+        P = np.asarray(_trigger.P_trig(E_dep_centers, e50_eV=e50_eV, sharpness=sharpness), float)
     else:
         P = np.asarray(p_trig_override, float)
         if P.shape != E_dep_centers.shape:
@@ -1257,7 +1270,7 @@ def run_neutron_fold_extended(
     N_rec = _add_low_edge(fold_counts(N_dep, R), reb["low_counts"],
                           reb["low_Erec_eV"], E_rec_edges)
     low_P = np.asarray(_trigger.P_trig(reb["low_Erec_eV"] / LOW_E_SLOPE,
-                                       sharpness=sharpness), float) \
+                                       e50_eV=e50_eV, sharpness=sharpness), float) \
         if p_trig_override is None else np.ones_like(reb["low_counts"])
     N_rec_trig = _add_low_edge(fold_counts(N_dep * P, R),
                                reb["low_counts"] * low_P,
@@ -1296,6 +1309,7 @@ def run_neutron_fold_extended(
     return {
         "design": design,
         "channel": "neutron_elastic_NR",
+        "count_noise": count_noise,
         "rate_column": int(rate_column),
         "broadening_applied": bool(broaden),
         "broadening_default": ia_broadening.BROADENING_DEFAULT,
@@ -1408,6 +1422,7 @@ def run_em_fold_extended(
     broaden: bool = False, sharpness: Optional[float] = None,
     p_trig_override: Optional[np.ndarray] = None,
     no_support_policy: str = "raise",
+    count_noise: bool = False,
 ) -> dict:
     """Fold ONE electron-recoil channel through the extended response matrices.
 
@@ -1465,7 +1480,7 @@ def run_em_fold_extended(
             "would widen every sub-eV feature and change the leakage budget while "
             "looking entirely normal (fp-double-broaden).")
 
-    d = load_design_extended(design)
+    d = load_design_extended(design, count_noise=count_noise)
     R = d["R_non_paralyzable"]
     E_dep_edges = d["E_dep_edges_eV"]
     E_dep_centers = d["E_dep_centers_eV"]
@@ -1563,6 +1578,7 @@ def run_em_fold_extended(
         "channel": channel,
         "design": design,
         "deposit_table": path,
+        "count_noise": count_noise,
         "broadening_applied": bool(broaden),
         "broadening_verdict": verdict.verdict,
         "broadening_reason": verdict.reason,

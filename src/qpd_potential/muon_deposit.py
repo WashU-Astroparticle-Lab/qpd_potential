@@ -67,9 +67,8 @@ def beta_gamma(e_mu_gev: np.ndarray) -> np.ndarray:
     return np.sqrt(g * g - 1.0)
 
 
-def density_effect(bg: np.ndarray) -> np.ndarray:
+def density_effect(bg: np.ndarray, p=_STERN) -> np.ndarray:
     """Sternheimer density-effect correction delta(beta*gamma) for Ge."""
-    p = _STERN
     x = np.log10(np.asarray(bg, dtype=float))
     # clip (x1 - x) to >= 0 so the fractional power is never evaluated on a
     # negative base (that branch is only selected for x0 <= x < x1 anyway).
@@ -94,12 +93,12 @@ def t_max(bg: np.ndarray) -> np.ndarray:
     return 2.0 * M_E * bg * bg / (1.0 + 2.0 * g * r + r * r)
 
 
-def xi_width(x_gcm2: np.ndarray, beta2: np.ndarray) -> np.ndarray:
+def xi_width(x_gcm2: np.ndarray, beta2: np.ndarray, z_over_a=Z_OVER_A_GE) -> np.ndarray:
     """Landau width xi = (K/2)(Z/A)(x/beta^2) [MeV], x = rho*ell in g/cm^2."""
-    return 0.5 * K_MEV * Z_OVER_A_GE * np.asarray(x_gcm2, dtype=float) / beta2
+    return 0.5 * K_MEV * z_over_a * np.asarray(x_gcm2, dtype=float) / beta2
 
 
-def mpv_deposit(x_gcm2: np.ndarray, bg: np.ndarray):
+def mpv_deposit(x_gcm2: np.ndarray, bg: np.ndarray, *, z_over_a=Z_OVER_A_GE, excitation=I_GE, stern=_STERN):
     """Most-probable energy loss Delta_p [MeV] and width xi [MeV] (PDG formula).
 
     Delta_p = xi[ ln(2 m_e c^2 beta^2 gamma^2 / I) + ln(xi/I) + j - beta^2 - delta ].
@@ -107,11 +106,11 @@ def mpv_deposit(x_gcm2: np.ndarray, bg: np.ndarray):
     bg = np.asarray(bg, dtype=float)
     g2 = bg * bg + 1.0
     beta2 = (bg * bg) / g2
-    xi = xi_width(x_gcm2, beta2)
-    delta = density_effect(bg)
+    xi = xi_width(x_gcm2, beta2, z_over_a)
+    delta = density_effect(bg, stern)
     dp = xi * (
-        np.log(2.0 * M_E * bg * bg / I_GE)
-        + np.log(xi / I_GE)
+        np.log(2.0 * M_E * bg * bg / excitation)
+        + np.log(xi / excitation)
         + J_LANDAU
         - beta2
         - delta

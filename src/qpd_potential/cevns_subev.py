@@ -590,7 +590,7 @@ BOTTOM_BIN_CAVEAT = (
     "#     6.89 ueV against a ~190 ueV gap. A THRESHOLD yield model would INVERT the\n"
     "#     verdict and the two would then double-count.\n"
     "#   * The Phase-10 counting floor is a BEST CASE WITH NO NOISE SOURCES, not a\n"
-    "#     resolution model; this project has no resolution parameter at all\n"
+    "#     resolution model; this archived response includes signal counting alone\n"
     "#     (fp-poisson-as-resolution).\n"
     "#   * The trigger sharpness k is fixed by NO project artifact. Every sub-eV number\n"
     "#     ships with its k-sensitivity over [1, 12] (CONVENTIONS Section I).\n"
@@ -631,7 +631,8 @@ _EXT_DRDT_COLUMNS = (["T_eV_nr"]
 
 
 def write_ext_dRdT_table(path: Optional[str] = None, n: int = EXT_RECOIL_BINS,
-                         flux: Optional[cevns.ReactorFlux] = None) -> str:
+                         flux: Optional[cevns.ReactorFlux] = None, *,
+                         normalization_header: Optional[str] = None) -> str:
     """Emit ``artifacts/v2.0/cevns_dRdT_ext.csv`` -- UNBROADENED, 8-column layout.
 
     ``fold.read_cevns`` reads columns 0, 6 and 7 POSITIONALLY, so the layout must match
@@ -677,7 +678,7 @@ def write_ext_dRdT_table(path: Optional[str] = None, n: int = EXT_RECOIL_BINS,
             "#   0, 6 and 7 positionally.\n"
             "# Recoil energy on the unified phonon scale, NO quenching, never keVee.\n"
             "# The rate is NEVER multiplied by exp(-2W) (fp-dw-suppression).\n"
-            + _NORMALIZATION_HEADER
+            + (normalization_header if normalization_header is not None else _NORMALIZATION_HEADER)
             + "# Units: T in eV_nr; rates in counts/kg/day/keV (CONVENTIONS Section A.1).\n"
         )
         fh.write(",".join(_EXT_DRDT_COLUMNS) + "\n")

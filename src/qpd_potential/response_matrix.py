@@ -86,7 +86,7 @@ from . import muon_deposit as md
 # --------------------------------------------------------------------------- #
 
 DEFAULT_SEED = 20260721                 # Plan 05-02 fixed RNG seed
-DEFAULT_N_S = 5000                      # forward realizations per E_dep column
+DEFAULT_N_S = 20000                     # resolves the wider count-noise columns
 DEFAULT_M_POOL = 2000                   # EMG per-sensor pool size (feasible regime)
 DEFAULT_EC_EMG_MAX = 2000.0             # ec above which the EMG event train is infeasible
 DEFAULT_EREC_BINS_PER_DECADE = 20       # global log E_rec binning
@@ -97,6 +97,7 @@ _HERE = os.path.dirname(os.path.abspath(__file__))
 _PROJECT_ROOT = os.path.abspath(os.path.join(_HERE, "..", ".."))
 _COMBINED_CSV = os.path.join(_PROJECT_ROOT, "data", "combined_dRdEdep.csv")
 _ARTIFACT_DIR = os.path.join(_PROJECT_ROOT, "artifacts", "stage1")
+COUNT_NOISE_DIR = os.path.join(_PROJECT_ROOT, "artifacts", "count_noise")
 
 DESIGN_FILE = {"Ta->Al": "response_matrix_TaAl.npz", "Al->Hf": "response_matrix_AlHf.npz"}
 
@@ -187,8 +188,10 @@ def build_E_rec_edges_eV(
     e_min: float = DEFAULT_EREC_MIN_eV,
     e_max: float = DEFAULT_EREC_MAX_eV,
 ) -> np.ndarray:
-    """Global log-spaced E_rec bin edges [eV], with an explicit [0, e_min)
-    underflow bin prepended (zero-count / sub-threshold realizations land here).
+    """Log-spaced E_rec bin edges [eV] with an underflow bin below e_min.
+
+    Its plotting edge is zero. build_matrix includes signed negative estimates
+    in the underflow probability.
     """
     n_dec = np.log10(e_max / e_min)
     n = int(round(bins_per_decade * n_dec))
@@ -267,7 +270,7 @@ def emg_count_pool(
 
 @dataclass
 class ClassDiag:
-    branch: str          # "emg" | "poisson_saturated" | "zero"
+    branch: str          # "emg" | "poisson_sparse" | "poisson_saturated" | "zero"
     ec: float            # per-sensor event count (Pitfall-1 mapping)
     mu_analytic: float   # per-sensor analytic censored mean (response.censored_count)
     mu_pool: float       # per-sensor EMG-pool mean (nan if poisson branch)
@@ -284,6 +287,7 @@ def class_sum_samples(
     *,
     M_pool: int = DEFAULT_M_POOL,
     ec_emg_max: float = DEFAULT_EC_EMG_MAX,
+    sparse_poisson: bool = False,
 ) -> tuple[np.ndarray, ClassDiag]:
     """N_s realizations of the SUMMED observed count over `n_sensors` identical
     sensors, with the per-class mean pinned to n_sensors * response.censored_count.
@@ -298,6 +302,14 @@ def class_sum_samples(
 
     if ec <= 0.0 or n_sensors <= 0.0:
         return np.zeros(N_s, dtype=float), ClassDiag("zero", ec, mu_a, float("nan"), n_sensors)
+
+    # A small EMG pool can miss an entire diffuse class when most individual
+    # sensors see zero events. In the rare-event, negligible-dead-time limit
+    # the sum is Poisson, even when the whole array sees many transitions.
+    if (sparse_poisson and ec * M_pool < 25
+            and es.peak_tunneling_rate(N_qp, d) * params.TAU_D.value < 1e-3):
+        sums = rng.poisson(n_sensors * mu_a, size=N_s).astype(float)
+        return sums, ClassDiag("poisson_sparse", ec, mu_a, float("nan"), n_sensors)
 
     n_full = int(np.floor(n_sensors))
     frac = float(n_sensors - n_full)
@@ -348,8 +360,17 @@ def E_rec_samples(
     N_s: int = DEFAULT_N_S,
     M_pool: int = DEFAULT_M_POOL,
     ec_emg_max: float = DEFAULT_EC_EMG_MAX,
+    count_noise: bool = True,
+    noise_window_s: float = resp.DEFAULT_NOISE_WINDOW_S,
 ) -> tuple[np.ndarray, dict]:
-    """N_s realizations of E_rec = C * (on-spot sum + off-spot sum) for one deposit."""
+    """Sample signed, pedestal-subtracted energies for one deposit (before trigger).
+
+    Independent sensors contribute baseline and Fano variances in count space.
+    The added array fluctuation is Gaussian (large-array approximation).
+    count_noise=False reproduces the archived signal-count-only sampler.
+    """
+    if not np.isfinite(E_dep_eV) or E_dep_eV < 0:
+        raise ValueError("Deposited energy must be finite and non-negative")
     d = es.resolve_design(design)
     if f_prompt is None:
         f_prompt = params.F_PROMPT.value
@@ -360,23 +381,38 @@ def E_rec_samples(
 
     n_spot = float(np.pi * r * r)
     n_off = float(n_sensors - n_spot)
+    if r <= 0 or n_off < 0 or not 0 <= f_prompt <= 1:
+        raise ValueError("Energy sharing requires a positive spot within the array and a fraction in [0, 1]")
     E_on = float(es.sensor_energy_split(E_dep_eV, f_prompt, r, n_sensors, on_spot=True))
     E_off = float(es.sensor_energy_split(E_dep_eV, f_prompt, r, n_sensors, on_spot=False))
     N_on = float(es.n_qp_yield(E_on, d))
     N_off = float(es.n_qp_yield(E_off, d))
 
     on_sum, diag_on = class_sum_samples(
-        N_on, n_spot, d, variant, N_s, rng, M_pool=M_pool, ec_emg_max=ec_emg_max
+        N_on, n_spot, d, variant, N_s, rng, M_pool=M_pool, ec_emg_max=ec_emg_max,
+        sparse_poisson=count_noise,
     )
     off_sum, diag_off = class_sum_samples(
-        N_off, n_off, d, variant, N_s, rng, M_pool=M_pool, ec_emg_max=ec_emg_max
+        N_off, n_off, d, variant, N_s, rng, M_pool=M_pool, ec_emg_max=ec_emg_max,
+        sparse_poisson=count_noise,
     )
-    E_rec = C * (on_sum + off_sum)
+    signal_counts = on_sum + off_sum
+    E_rec = C * signal_counts
+    baseline_var = fano_var = 0.0
+    if count_noise:
+        baseline_var = n_sensors * resp.baseline_count_variance(d, noise_window_s)
+        fano_var = (n_spot * resp.fano_count_variance(N_on, d, variant)
+                    + n_off * resp.fano_count_variance(N_off, d, variant))
+        E_rec += C * rng.normal(0.0, np.sqrt(baseline_var + fano_var), size=N_s)
     diag = {
         "E_dep_eV": float(E_dep_eV),
         "on": asdict(diag_on),
         "off": asdict(diag_off),
         "peak_gamma_on": float(es.peak_tunneling_rate(N_on, d)),
+        "baseline_sigma_eV": C * np.sqrt(baseline_var),
+        "fano_sigma_eV": C * np.sqrt(fano_var),
+        "N_obs_mean": float(signal_counts.mean()),
+        "P_zero_count": float(np.mean(signal_counts == 0)),
     }
     return E_rec, diag
 
@@ -481,6 +517,8 @@ def build_matrix(
     f_prompt: Optional[float] = None,
     r: Optional[float] = None,
     n_sensors: Optional[float] = None,
+    count_noise: bool = True,
+    noise_window_s: float = resp.DEFAULT_NOISE_WINDOW_S,
 ) -> dict:
     """Assemble R (n_Erec, n_Edep), per-cell counts + relative MC error, and the
     per-column median / 16-84 percentile E_rec band.
@@ -511,10 +549,11 @@ def build_matrix(
     for j, E in enumerate(E_dep_centers_eV):
         rng = np.random.default_rng(
             column_seed_sequence(seed, d.name, variant, float(E)))
-        samples, _diag = E_rec_samples(
+        samples, diag = E_rec_samples(
             float(E), d, variant, C, rng,
             f_prompt=f_prompt, r=r, n_sensors=n_sensors,
             N_s=N_s, M_pool=M_pool, ec_emg_max=ec_emg_max,
+            count_noise=count_noise, noise_window_s=noise_window_s,
         )
         # PLAN 10-04, fp-renormalised-conservation. Count samples that fall OFF
         # the E_rec grid BEFORE histogramming. np.histogram silently discards
@@ -522,23 +561,25 @@ def build_matrix(
         # whatever is left, so the column always sums to 1 no matter how much
         # probability was thrown away. The conservation test is meaningless
         # without this counter.
-        n_off_hi[j] = int(np.count_nonzero(samples > E_rec_edges_eV[-1]))
-        n_off_lo[j] = int(np.count_nonzero(samples < E_rec_edges_eV[0]))
-        h, _ = np.histogram(samples, bins=E_rec_edges_eV)
+        # On the standard log grid bin zero is underflow, including negative
+        # pedestal-subtracted estimates. Quantiles below use the signed samples.
+        to_bin = np.maximum(samples, 0.0) if E_rec_edges_eV[0] == 0.0 else samples
+        n_off_hi[j] = int(np.count_nonzero(to_bin > E_rec_edges_eV[-1]))
+        n_off_lo[j] = int(np.count_nonzero(to_bin < E_rec_edges_eV[0]))
+        h, _ = np.histogram(to_bin, bins=E_rec_edges_eV)
         counts[:, j] = h
-        col = h / h.sum() if h.sum() > 0 else h
-        R[:, j] = col
+        # With a custom truncated grid the missing mass stays in the counters.
+        normalization = N_s if count_noise else h.sum()
+        if normalization > 0:
+            R[:, j] = h / normalization
         nz = h > 0
         err[nz, j] = 1.0 / np.sqrt(h[nz])  # Poisson relative MC error per cell
         med[j] = float(np.median(samples))
         lo[j] = float(np.percentile(samples, 16))
         hi[j] = float(np.percentile(samples, 84))
         mean_curve[j] = float(samples.mean())
-        # Sub-eV diagnostics (plan 10-04 claim-subev-diagnosed). E_rec = C * N_obs,
-        # so the registered count and its discreteness are recoverable exactly.
-        n_obs = samples / C if C > 0 else samples
-        n_obs_mean[j] = float(n_obs.mean())
-        p_zero[j] = float(np.count_nonzero(samples <= 0.0) / samples.size)
+        n_obs_mean[j] = diag["N_obs_mean"]
+        p_zero[j] = diag["P_zero_count"]
         n_distinct[j] = int(np.unique(samples).size)
         spread[j] = float(samples.std(ddof=1) / samples.mean()) if samples.mean() > 0 else np.nan
 
@@ -575,18 +616,21 @@ def run_design(
     M_pool: int = DEFAULT_M_POOL,
     ec_emg_max: float = DEFAULT_EC_EMG_MAX,
     bins_per_decade: int = DEFAULT_EREC_BINS_PER_DECADE,
-    csv_path: str = _COMBINED_CSV,
+    csv_path: Optional[str] = None,
     write: bool = True,
-    out_dir: str = _ARTIFACT_DIR,
+    out_dir: str = COUNT_NOISE_DIR,
     grid_version: Optional[str] = None,
     file_name: Optional[str] = None,
     variants: Optional[tuple] = None,
     provenance_note: str = "",
+    count_noise: bool = True,
+    noise_window_s: float = resp.DEFAULT_NOISE_WINDOW_S,
 ) -> dict:
     """Build + (optionally) save response_matrix_<design>.npz for both variants.
 
-    ``grid_version``  None (default) keeps the v1.0 behaviour: the deposit axis
-                      is PARSED from ``data/combined_dRdEdep.csv``. Passing
+    ``grid_version``  New count-noise matrices default to the extended grid.
+                      An explicit csv_path selects deposit centres from a CSV
+                      if grid_version is omitted. Passing
                       "v1.0" or "v2.0-ext" instead sources the axis from
                       ``E_dep_grid_from_shared_grid_eV`` (plan 10-03), which is
                       how plan 10-04 builds on the 744-column extended axis.
@@ -600,7 +644,10 @@ def run_design(
                       ``params.CENSORING_VARIANTS`` (both).
     """
     d = es.resolve_design(design_name)
+    if grid_version is None and csv_path is None and count_noise:
+        grid_version = "v2.0-ext"
     if grid_version is None:
+        csv_path = csv_path or _COMBINED_CSV
         E_dep = load_E_dep_grid_eV(csv_path)
         axis_source = os.path.relpath(csv_path, _PROJECT_ROOT)
     else:
@@ -630,6 +677,7 @@ def run_design(
         m = build_matrix(
             d, variant, E_dep, E_rec_edges,
             seed=seed, N_s=N_s, M_pool=M_pool, ec_emg_max=ec_emg_max,
+            count_noise=count_noise, noise_window_s=noise_window_s,
         )
         out[f"R_{variant}"] = m["R"]
         out[f"counts_{variant}"] = m["counts"]
@@ -663,6 +711,15 @@ def run_design(
         "r_spot_sensors": float(params.R_SPOT.value),
         "n_sensors": float(params.N_SENSORS.value),
         "tau_d_s": float(params.TAU_D.value),
+        "count_noise": count_noise,
+        "noise_window_s": noise_window_s,
+        "count_noise_model": (
+            "QPD Eqs. 16-18. Independent, pedestal-subtracted Gaussian array baseline "
+            "and Fano variance propagated through the local censored-count slope. "
+            "Existing signal counting statistics supply the conditional tunneling variance; "
+            "sparse unsaturated sensor classes use an aggregate Poisson draw. "
+            "The first log-grid bin includes negative estimates; quantiles are signed."
+            if count_noise else "Archived signal-count-only model"),
         "saturation_ceiling_hz": float(resp.SATURATION_CEILING_HZ),
         "censoring_variants": list(variants or params.CENSORING_VARIANTS),
         "E_dep_range_eV": [float(E_dep.min()), float(E_dep.max())],
@@ -833,11 +890,14 @@ if __name__ == "__main__":  # pragma: no cover
     ap.add_argument("--ec-emg-max", type=float, default=DEFAULT_EC_EMG_MAX)
     ap.add_argument("--bins-per-decade", type=int, default=DEFAULT_EREC_BINS_PER_DECADE)
     ap.add_argument("--no-write", action="store_true")
+    ap.add_argument("--noise-window-s", type=float, default=resp.DEFAULT_NOISE_WINDOW_S)
+    ap.add_argument("--grid-version", choices=("v1.0", "v2.0-ext"), default="v2.0-ext")
     args = ap.parse_args()
     res = run_all(
         seed=args.seed, N_s=args.nsamples, M_pool=args.mpool,
         ec_emg_max=args.ec_emg_max, bins_per_decade=args.bins_per_decade,
         write=not args.no_write,
+        noise_window_s=args.noise_window_s, grid_version=args.grid_version,
     )
     for name, out in res.items():
         print(f"{name}: wrote {out.get('_path', '<memory>')}")
