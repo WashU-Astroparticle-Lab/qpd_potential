@@ -135,9 +135,11 @@ are dimensionless. ✓
 | Wafer dimensions            | 4″×4″×2 mm                        | = 20.65 cm³ ≈ 110 g                            |
 | Wafer mass                  | ≈ 110 g                          | 20.65 cm³ × 5.323 g/cm³                        |
 | Sensors                     | ~10,300                          | 1/mm² on ONE instrumented face                |
-| Reactor thermal power       | 3 GW_th (thermal, NOT electric)  | GW_e vs GW_th is a ~×3 trap                    |
-| Standoff distance           | 25 m                             |                                               |
-| Reactor ν̄ flux at detector  | ~7–8×10¹² ν̄·cm⁻²·s⁻¹              | DERIVED, consistent with CONUS+ scaling       |
+| HFIR thermal power | 85 MW thermal | Full-power reactor-on live time |
+| HFIR core-to-detector distance | 5 m | Nominal MINER proposal position |
+| HFIR antineutrino flux | 5.24×10¹² cm⁻² s⁻¹ | Derived from the U-235 fission-only model |
+
+The archived commercial-core benchmark uses 3 GW_th at 25 m and yields ~7–8×10¹² cm⁻² s⁻¹. Historical validation tables and the default arguments in flux.normalization reproduce that benchmark. The current site inputs are in qpd_potential.hfir.
 
 **Geometry normalization convention:**
 - Adopt the **110 g wafer geometry everywhere** for the physical detector.
@@ -377,7 +379,7 @@ derivations.
 | (ħc)² conversion | 3.894×10⁻²⁸ GeV²·cm² | omitted (cross section left in GeV⁻²) | Section A.2 unit system |
 | Weak mixing angle | sin²θ_W = 0.2387 (low-E) | 0.2312 (M_Z) → wrong Q_W | Section C |
 | Proton coupling | 1 − 4 sin²θ_W = 0.0452 | using ≈0 or wrong sin²θ_W | Section C |
-| Reactor power | 3 GW_th | GW_e (×~3 too small) | Section D |
+| Archived benchmark reactor power | 3 GW_th | GW_e (×~3 too small) | Section D |
 | Efficiency | ε ≈ 0.5 (baseline) | η_ce ≈ 0.3 used as baseline | Section E |
 | Low-E reconstruction | E_rec ≈ E_dep (unit calibration slope, from 2026-07-25; was 0.5·E_dep) | putting ε on the energy axis — E_rec ≈ 0.5·E_dep makes a known 10 eV line land at 5 eV | Section E.1 |
 | Saturation | above the onset E_rec is genuinely sub-linear and stays that way | "calibrating" it back to E_rec = E_dep everywhere (`fp-unfold-saturation`) | Sections E.1, F |

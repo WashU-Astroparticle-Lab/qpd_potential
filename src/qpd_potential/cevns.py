@@ -292,7 +292,7 @@ class ReactorFlux:
 # --------------------------------------------------------------------------- #
 
 
-def _fold_isotope(T_keV, iso, flux, use_form_factor, weight_rel=False):
+def _fold_isotope(T_keV, iso, flux, use_form_factor, weight_rel=False, *, atoms_per_kg=_GE_ATOMS_PER_KG):
     """Sum_i integrand: N_target,i * int Phi (* rel) * dsigma_i/dT dE_nu.
 
     Returns counts/kg/day/keV (or the absolute band contribution if weight_rel).
@@ -314,7 +314,7 @@ def _fold_isotope(T_keV, iso, flux, use_form_factor, weight_rel=False):
         return val
 
     val, _ = quad(integrand, e_lo, e_hi, limit=200)
-    N_target = iso.abundance * _GE_ATOMS_PER_KG
+    N_target = iso.abundance * atoms_per_kg
     return N_target * val * _SECONDS_PER_DAY  # counts/kg/day/keV
 
 

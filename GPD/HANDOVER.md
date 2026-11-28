@@ -1,5 +1,7 @@
 # Handover — QPD reactor-CEvNS project
 
+For the current Oak Ridge operating-site decision and signal rates, see [Project memory](PROJECT.md#operating-site--oak-ridge-hfir). This handover records the earlier milestone.
+
 **Written:** 2026-07-23 · **Milestone v2.0 COMPLETE** (all 9 phases, 8–16) · **Suite: 861 passed, 0 failed**
 **Branch state:** everything merged to `main`; `origin/main == local main` at `b7472af`.
 

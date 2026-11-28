@@ -14,7 +14,7 @@
 #
 # THIS CURVE IS PHENOMENOLOGICAL.  No trigger threshold has ever been measured
 # for this device.  Exactly ONE property of it carries a project decision: the
-# 50% point sits at 0.5 eV.  The functional form is chosen (see below) and the
+# 50% point sits at 1 eV.  The functional form is chosen (see below) and the
 # sharpness is fixed by NO project artifact -- it is an exposed, scannable
 # parameter registered in params.py alongside F_PROMPT and R_SPOT, never a
 # buried literal.  A hard-coded width would fabricate a device property that
@@ -98,7 +98,7 @@ def P_trig(E_dep_eV, e50_eV: float | None = None, sharpness: float | None = None
     ----------
     E_dep_eV : scalar or array, deposited energy [eV], >= 0.
     e50_eV   : the 50% point [eV].  Defaults to ``params.TRIGGER_E50.value``,
-               fixed at 0.5 eV by USER DECISION 2026-07-22.  Never a literal here.
+               set to 1 eV by the project.
     sharpness : dimensionless k > 0.  Defaults to
                ``params.TRIGGER_SHARPNESS.value``; scan range
                ``params.TRIGGER_SHARPNESS_RANGE``.  Fixed by no measurement.
@@ -131,10 +131,8 @@ def P_trig(E_dep_eV, e50_eV: float | None = None, sharpness: float | None = None
         # below E50: (E50/E)^k = exp(k * (ln E50 - ln E)) and
         # 1/(1 + exp(z)) is computed as expit(-z).
         z = sharpness * (np.log(e50_eV) - np.log(E[pos]))
-        # numerically stable logistic
-        out[pos] = np.where(z >= 0.0,
-                            np.exp(-z) / (1.0 + np.exp(-z)),
-                            1.0 / (1.0 + np.exp(z)))
+        tail = np.exp(-np.abs(z))
+        out[pos] = np.where(z >= 0.0, tail, 1.0) / (1.0 + tail)
     return out if out.ndim else float(out)
 
 

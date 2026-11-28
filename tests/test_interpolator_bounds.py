@@ -384,7 +384,8 @@ def test_inventory_closure_grep_hits_equal_inventory_rows():
     # tail before any clamp is reached).
     # Bumping this number is the ONLY sanctioned response to a new hit, and it must
     # come with an inventory row.
-    assert len(hits) == 46, f"grep hit count changed: {len(hits)}"
+    # The HFIR projection adds seven rows for Si recoils, photon scattering and thermal capture.
+    assert len(hits) == 53, f"grep hit count changed: {len(hits)}"
     rows = [ln for ln in text.splitlines()
             if ln.startswith("| `src/") and ln.count("|") >= 6]
     assert len(rows) == len(hits), (

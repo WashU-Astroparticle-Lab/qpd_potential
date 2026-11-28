@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.16)
+project(hfir_neutrons LANGUAGES CXX)
+find_package(Geant4 11.2 REQUIRED)
+add_executable(hfir_neutrons transport.cc)
+target_compile_features(hfir_neutrons PRIVATE cxx_std_17)
+target_link_libraries(hfir_neutrons PRIVATE ${Geant4_LIBRARIES})

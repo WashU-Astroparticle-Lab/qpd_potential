@@ -4,12 +4,14 @@
 
 See: GPD/PROJECT.md
 
-**Machine-readable scoping contract:** `GPD/state.json` field `project_contract`
+Current site inputs are in `GPD/state.json` under `project_reference.operating_site`. The `project_contract` field records the completed v2.0 milestone.
 
-**Core research question:** Reactor-CEvNS, cosmic-muon, environmental-gamma Compton, and rough sea-level neutron spectra in reconstructed energy for an UNSHIELDED SURFACE 4"x4"x2mm single-sided Ge wafer read out by QPDs (Ta->Al and Al->Hf designs), at the paper's 3 GW_th / 25 m scenario.
-**Current focus:** Milestone v2.0 COMPLETE, all 9 phases (8-16). **REVISED 2026-07-25 (unit calibration slope, CONVENTIONS §E.1):** Headline S/B_particle = 1.31e-2 (estimates) / 6.81e-3 (lower bound incl. bounds) for Ta->Al and 1.31e-2 / 6.88e-3 for Al->Hf, in the 10-100 eV reconstructed RoI at veto credit 1.0 by construction. E_rec now ESTIMATES the deposit (was eps=0.5 half-scale); the 71Ge/68Ge EC M-line left the RoI (images ~130 eV) and contributes 0. Old-axis headline was 1.33e-2/7.29e-3, 1.32e-2/7.27e-3.
+**Core research question:** What reactor CEvNS signal and particle backgrounds are expected in reconstructed energy for the 110 g QPD Ge wafer at Oak Ridge HFIR?
+**Current focus:** Oak Ridge HFIR at 85 MW thermal and a nominal 5 m, using MINER’s proposed baseline. Report signal per full-power reactor-on live day. Shielding factors are illustrative pending site characterization. See the operating-site decision in GPD/PROJECT.md and the inputs in artifacts/hfir/.
 
-## Current Position
+**Archived v2.0 result:** Milestone v2.0 COMPLETE, all 9 phases (8-16). **REVISED 2026-07-25 (unit calibration slope, CONVENTIONS §E.1):** Headline S/B_particle = 1.31e-2 (estimates) / 6.81e-3 (lower bound incl. bounds) for Ta->Al and 1.31e-2 / 6.88e-3 for Al->Hf, in the 10-100 eV reconstructed RoI at veto credit 1.0 by construction. E_rec now ESTIMATES the deposit (was eps=0.5 half-scale); the 71Ge/68Ge EC M-line left the RoI (images ~130 eV) and contributes 0. Old-axis headline was 1.33e-2/7.29e-3, 1.32e-2/7.27e-3.
+
+## Archived milestone position
 
 **Current Phase:** 16
 **Current Phase Name:** S/B_particle Assembly, LEE Overlay, and the Signal-Side CONUS+ Check (P-SB)
@@ -170,7 +172,7 @@ None yet.
 
 *Custom conventions:*
 - Energy Scale Chain: single unified phonon scale, NO ionization quenching, for BOTH NR (CEvNS) and ER (muon/Compton): T=E_nr -> E_ph -> E_dep -> E_rec; E_ph=E_dep-E_stored(defects) (few-% NR-only, 0 for muons/Compton); E_rec(low-E) ~= E_dep (UNIT calibration slope, params.CALIB_SLOPE=1.0, USER DECISION 2026-07-25; SUPERSEDES the former E_rec(low-E)~=0.5*E_dep); FORBIDDEN: keVee/keVnr mixing, Lindhard/ionization quenching
-- Detector Normalization: Ge 8.29e24 atoms/kg, rho=5.323 g/cm^3, M=72.63 g/mol; wafer 4inx4inx2mm=20.65 cm^3~=110 g, ~10300 sensors 1/mm^2 one face; reactor 3 GW_th (thermal) at 25 m => ~7-8e12 nubar/cm^2/s; adopt 110 g geometry but KEEP per-kg (counts/kg/day) normalization; '1 kg' framing in SUMMARY.md is STALE
+- Detector Normalization: Ge 8.29e24 atoms/kg, rho=5.323 g/cm^3, M=72.63 g/mol; wafer 4inx4inx2mm=20.65 cm^3~=110 g, ~10300 sensors 1/mm^2 one face; archived commercial benchmark reactor 3 GW_th (thermal) at 25 m => ~7-8e12 nubar/cm^2/s; adopt 110 g geometry but KEEP per-kg (counts/kg/day) normalization; '1 kg' framing in SUMMARY.md is STALE
 - Efficiency Mapping: eps~=0.5 deposited-to-signal, imposed forward-model definition, SAME baseline both designs with +/-10-20% design-dependent band; Ta->Al and Al->Hf may split to per-design numbers in Phase 5; paper physical estimate eta_ce~=0.3 is an independent cross-reference, NOT baseline. eps is the PHYSICAL deposit->quasiparticle conversion fraction and drives energy_scale.n_qp_yield, saturation_onset_energy and the trigger. IT IS NOT THE ENERGY SCALE: from 2026-07-25 the E_rec calibration slope is params.CALIB_SLOPE=1.0, see custom:energy_scale_calibration and CONVENTIONS.md Section E.1.
 - Bandwidth Censoring: LOCKED resolving time: 25 kHz max resolvable tunneling rate => 40 us (Nyquist from 50 kHz bw); 20 us at 50 kHz sampling itself (state both); paralyzable-vs-non-paralyzable AND merge-vs-drop kept as EXPLICIT CODE SWITCH (not fixed); OPEN QUESTION BLOCKS Phase 5; both variants must be implementable
 - Cevns Benchmark Target: Phase-3 unit test: FULL Q_W => sigma(Ge,4 MeV)~=1.0e-40 cm^2 (canonical); N-only quick-check ~1.1e-40 cm^2 (1.08e-40, ~20% tol); coefficient sigma~=4.22e-45 N^2 (E_nu/MeV)^2 cm^2; closed form sigma_tot=G_F^2 Q_W^2 E_nu^2/4pi; PITFALLS.md ~1e-42 value is WRONG (100x)

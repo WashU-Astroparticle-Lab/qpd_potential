@@ -203,8 +203,17 @@ def run_muon_analytic(grid_version: str = "v2.0-ext",
                       n_e: int = N_E, n_theta: int = N_THETA,
                       n_phi: int = N_PHI, n_ell: int = N_ELL,
                       e_min_gev: float = E_MIN_GEV,
-                      e_max_gev: float = E_MAX_GEV) -> MuonAnalyticSpectrum:
+                      e_max_gev: float = E_MAX_GEV, *, material="Ge") -> MuonAnalyticSpectrum:
     """Deterministic dR/dE_dep [counts/kg/day/keV] on the shared log grid."""
+    if material not in ("Ge", "Si"):
+        raise ValueError("material must be Ge or Si")
+    density, mass_stopping, loss_parameters = md.RHO, md.DEDX_MEAN, {}
+    if material == "Si":
+        # PDG muE_silicon_Si, Sternheimer coefficients and minimum ionization.
+        density, mass_stopping = 2.329, 1.664
+        loss_parameters = dict(z_over_a=14 / 28.0855, excitation=173e-6,
+                               stern=dict(x0=.2015, x1=2.8716, a=.1492, m=3.2546,
+                                          cbar=4.4355, d0=.14))
     edges = md.shared_energy_grid(grid_version)          # keV
     centers = np.sqrt(edges[:-1] * edges[1:])
     edges_mev = edges * 1.0e-3
@@ -291,7 +300,7 @@ def run_muon_analytic(grid_version: str = "v2.0-ext",
     kappa_max = 0.0
     live_ell = H.sum(axis=1) > 0.0
     ell_live = ell_ctr[live_ell]
-    x_gcm2 = md.RHO * ell_live
+    x_gcm2 = density * ell_live
     cos_nodes = np.cos(th)
 
     for ie in range(n_e):
@@ -301,8 +310,8 @@ def run_muon_analytic(grid_version: str = "v2.0-ext",
         if not np.any(w_ell > 0.0):
             continue
         bgv = np.full_like(x_gcm2, bg)
-        dp, xi = md.mpv_deposit(x_gcm2, bgv)
-        kappa_max = max(kappa_max, float(md.kappa(x_gcm2, bgv).max()))
+        dp, xi = md.mpv_deposit(x_gcm2, bgv, **loss_parameters)
+        kappa_max = max(kappa_max, float((xi / md.t_max(bgv)).max()))
 
         # Rao-Blackwellized Landau: exact probability into every bin.
         lam = (edges_mev[None, :] - dp[:, None]) / xi[:, None] + md._LAM_MODE
@@ -315,12 +324,12 @@ def run_muon_analytic(grid_version: str = "v2.0-ext",
 
     assert_landau_regime(kappa_max)
 
-    per_day = 86400.0 / wg.MASS_KG
+    per_day = 86400.0 / (wg.MASS_KG * density / md.RHO)
     dRdE = sumw * per_day / np.diff(edges)
     counts = float((dRdE * np.diff(edges)).sum())
 
-    dp_v, xi_v = md.mpv_deposit(np.array([md.RHO * wg.LZ]),
-                                np.array([md.beta_gamma(np.array([4.0]))[0]]))
+    dp_v, xi_v = md.mpv_deposit(np.array([density * wg.LZ]),
+                                np.array([md.beta_gamma(np.array([4.0]))[0]]), **loss_parameters)
     return MuonAnalyticSpectrum(
         edges_kev=edges,
         centers_kev=centers,
@@ -328,7 +337,7 @@ def run_muon_analytic(grid_version: str = "v2.0-ext",
         rate_hz=rate_hz,
         counts_per_kg_day=counts,
         vertical_mpv_mev=float(dp_v[0]),
-        vertical_mean_mev=float(md.DEDX_MEAN * md.RHO * wg.LZ),
+        vertical_mean_mev=float(mass_stopping * density * wg.LZ),
         kappa_max=kappa_max,
         chord_norm_max_dev=chord_dev,
         grid_version=grid_version,

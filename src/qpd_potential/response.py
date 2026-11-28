@@ -81,6 +81,8 @@ __all__ = [
     "expected_event_count",
     "gamma_in_of_t",
     "censored_count",
+    "baseline_count_variance",
+    "fano_count_variance",
     "ForwardCounts",
     "forward_counts",
     "calibrate_C",
@@ -97,6 +99,9 @@ __all__ = [
 ]
 
 SATURATION_CEILING_HZ: float = es.SATURATION_CEILING_HZ  # 25 kHz = 1/tau_d
+# Table III's mean background counts imply 4 ms via B_avg = K n_0 t_w
+# with this project's design constants (3.6 Al and 2.4 Hf).
+DEFAULT_NOISE_WINDOW_S = 4e-3
 
 # Trapping gate lower bound: Delta_abs/Delta_tr >= ~2 (LOWER bound, not a ceiling;
 # CONVENTIONS Section G / 5-RESEARCH Pitfall 4). Below this the absorber cannot
@@ -271,6 +276,37 @@ def censored_count(
 # --------------------------------------------------------------------------- #
 # Single-deposit forward realization (array-summed censored count)             #
 # --------------------------------------------------------------------------- #
+
+
+def baseline_count_variance(design: Design, window_s: float = DEFAULT_NOISE_WINDOW_S) -> float:
+    """Single-sensor pedestal variance in counts squared (QPD paper, Eq. 16).
+
+    The pedestal mean K n_0 t_w is assumed known and subtracted. The effective
+    noise window is independent of the full-pulse signal integration.
+    """
+    if not np.isfinite(window_s) or window_s < 0:
+        raise ValueError("window_s must be finite and non-negative")
+    d = es.resolve_design(design)
+    kt = d.K.value * window_s
+    return d.n_0.value * kt * (1.0 + 16.0 * kt / d.v_tr.value)
+
+
+def fano_count_variance(N_qp: float, design: Design, variant: str) -> float:
+    """Single-sensor extra signal variance in registered counts squared.
+
+    Propagate Var(N_F) = F N_qp (Eq. 17) through the local slope of the
+    existing censored count integral. This first-order propagation gives the
+    Fano term of Eq. 18 exactly in the linear limit and suppresses it when
+    counts saturate. Conditional tunneling variance is sampled separately.
+    """
+    if N_qp == 0.0:
+        return 0.0
+    d = es.resolve_design(design)
+    step = 1e-4 * N_qp
+    high = censored_count(N_qp + step, d, variant)
+    low = censored_count(N_qp - step, d, variant)
+    gain = (high - low) / (2 * step)
+    return d.fano.value * N_qp * gain**2
 
 
 @dataclass

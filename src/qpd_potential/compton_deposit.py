@@ -309,7 +309,7 @@ def run_compton_mc(n_per_line: int = 400_000, seed: int = 20260720,
 _GAUSS_LEG_N = 24
 
 
-def dsigma_dT_incoh(e_gamma_kev: float, t_kev: np.ndarray) -> np.ndarray:
+def dsigma_dT_incoh(e_gamma_kev: float, t_kev: np.ndarray, *, scattering_function=cs.incoherent_S) -> np.ndarray:
     """Bound incoherent dsigma/dT_e [cm^2/keV] PER ATOM at electron recoil T_e.
 
     Zero outside (0, T_edge]. Derived by change of variable from the SAME
@@ -329,7 +329,7 @@ def dsigma_dT_incoh(e_gamma_kev: float, t_kev: np.ndarray) -> np.ndarray:
     x = cs.momentum_transfer_x(e_gamma_kev, cos_theta)
     jac = (1.0 + alpha * u) ** 2 / (e_gamma_kev * alpha)   # du/dT
     out[ok] = (2.0 * np.pi * kn_dsigma_domega(e_gamma_kev, cos_theta)
-               * cs.incoherent_S(x) * jac)
+               * scattering_function(x) * jac)
     return out
 
 

@@ -90,7 +90,7 @@ COUNTING_FLOOR_ENERGY_eV = 0.49382
 COUNTING_FLOOR_CAVEAT = (
     "BEST CASE WITH NO NOISE SOURCES: the Phase-10 counting floor is 1/sqrt(N_obs) "
     "quasiparticle counting statistics with no baseline, amplifier, phonon-collection, "
-    "position or readout noise, and this project has no resolution parameter at all. "
+    "position or readout noise in that archived response. "
     "It is NOT the detector resolution (fp-poisson-as-resolution)."
 )
 

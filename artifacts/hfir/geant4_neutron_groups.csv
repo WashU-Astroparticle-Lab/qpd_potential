@@ -1,0 +1,11 @@
+# HFIR room-field scenario. Geant4 11.3 Shielding_HPT, G4NDL 4.7.1.
+# Closed 10000 lb shield: 20 cm water, 0.5 cm 30 wt% natural-B rubber, 10 cm Pb.
+# Isotropic HFIR ON thermal survey proxy 1.26 cm^-2 s^-1. CONUS outside-shield group ratios.
+# 15 cm radius vacuum tally at detector position. All uncertainties are MC only.
+# Zero-score bins are unresolved. No detector veto applied to flux.
+# Last row is the total.
+# E_low_eV,E_high_eV,room_cm-2_s-1,detector_cm-2_s-1,detector_mc_se,from_thermal_cm-2_s-1,from_intermediate_cm-2_s-1,from_fast_cm-2_s-1
+0.0000000000e+00,4.0000000000e-01,1.2600000000e+00,1.2816249041e-06,1.9713633454e-07,5.1272265654e-07,5.8945073046e-07,1.7945151706e-07
+4.0000000000e-01,1.0000000000e+05,2.9969849246e-01,6.3930796436e-06,3.0208763711e-07,0.0000000000e+00,0.0000000000e+00,6.3930796436e-06
+1.0000000000e+05,inf,1.4773869347e-02,2.8291064016e-06,2.2061895223e-07,0.0000000000e+00,0.0000000000e+00,2.8291064016e-06
+0.0000000000e+00,inf,1.5744723618e+00,1.0503810949e-05,4.5274006266e-07,5.1272265654e-07,5.8945073046e-07,9.4016375622e-06
