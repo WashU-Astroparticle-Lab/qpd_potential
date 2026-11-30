@@ -12,11 +12,12 @@ ABUNDANCE = {28: .92223, 29: .04685, 30: .03092}
 ATOMS_PER_KG = 1000 * Avogadro / 28.085
 DAY = 86400.
 OMEGA_EV = coherent_photons._PHONON_EV["Si"]
+SURFACE_EXPOSURE_DAYS = 8.0
 
 
-def activation(production, half_life_days):
-    """One year of surface exposure, zero cooldown, full retention."""
-    return production * -np.expm1(-np.log(2) * 365.25 / half_life_days)
+def activation(production, half_life_days, exposure_days=SURFACE_EXPOSURE_DAYS):
+    """Start-of-run Si activity for an initially clean wafer with zero cooldown."""
+    return production * -np.expm1(-np.log(2) * exposure_days / half_life_days)
 
 
 def ec_lines():
